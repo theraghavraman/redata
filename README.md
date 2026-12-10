@@ -5,8 +5,6 @@
 
 ReData copies tables, files and API data into DuckDB and keeps those copies up to date. It saves where each sync stopped, so the next run only reads what's new. When a source adds a column or changes a type, it deals with that instead of failing. There's a browser page on top for looking at, cleaning, querying and charting the data.
 
-It runs on your own machine. Nothing goes through a server of mine.
-
 ## Quick start
 
 Python 3.9+.
