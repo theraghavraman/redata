@@ -531,15 +531,17 @@ class Pipeline:
             self._swap_in(inc, target)
             return
         incoming = self._cols(inc)
-        self._add_missing_columns(target, incoming)
-        self._fit_columns(target, self._tbl(inc), incoming)
         if s["mode"] == "upsert":
+            # check the keys before touching the target, so a bad key leaves its schema alone
             cols = {c.lower(): c for c, _ in incoming}
             keys = []
             for k in s["keys"]:
                 if k.lower() not in cols:
                     raise PipelineError("Key column %s is not in the data from the source." % k)
                 keys.append(cols[k.lower()])
+        self._add_missing_columns(target, incoming)
+        self._fit_columns(target, self._tbl(inc), incoming)
+        if s["mode"] == "upsert":
             order = qi(cols.get(str(s["cursor"]).lower(), keys[0])) if s.get("cursor") else qi(keys[0])
             part = ", ".join(qi(k) for k in keys)
             # keep one row per key from the batch: the newest by cursor
