@@ -7,4 +7,4 @@ The package has three layers:
   server, cli            the FastAPI app behind the browser UI, and the CLI
 """
 
-__version__ = "1.2.0"
+__version__ = "0.2.0"
