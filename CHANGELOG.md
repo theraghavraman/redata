@@ -4,7 +4,7 @@ All notable changes to ReData are documented here.
 
 ## [Unreleased]
 
-### Engine 1.2.0: package, command line, FastAPI
+### Engine: package, command line, FastAPI (planned for 0.2.0)
 
 #### Added
 - The engine is now the `redata` Python package (`engine/redata`) with a `pyproject.toml`. `python -m pip install .` installs it with the SQLite, file, URL and REST connectors; database, warehouse and S3 drivers are optional extras (`[postgres]`, `[mysql]`, `[sqlserver]`, `[snowflake]`, `[s3]`, `[all]`).
