@@ -71,6 +71,20 @@ DuckDB quietly rounds 2.75 to 3 when you insert it into a `BIGINT`. So before ea
 
 Under `redata serve`, syncs can run every 5 minutes up to once a day. One worker runs them one at a time, so two syncs never write together. Every run is logged in `redata_ops.sync_runs`, which you can query like any other table. Without the server, put `redata sync --all` in cron or Task Scheduler.
 
+## When to use something else
+
+ReData is a single-machine tool: one process, one DuckDB file, the sources listed above. Other tools are a better fit in these cases.
+
+| If you need | Use | Why |
+| --- | --- | --- |
+| Many SaaS sources (Salesforce, HubSpot, Stripe, ad platforms) | [Airbyte](https://airbyte.com) or [dlt](https://dlthub.com) | Both ship far more connectors than ReData's nine |
+| A pipeline library inside your own Python code, loading to a warehouse | [dlt](https://dlthub.com) | It is built to be imported and orchestrated; ReData is a command and a server |
+| A managed or team-shared ingestion service, with a UI, retries and alerting | [Airbyte](https://airbyte.com) | It runs as a service for many users; ReData runs on one laptop |
+| Loads into Snowflake, BigQuery or Postgres as the destination | dlt or Airbyte | ReData only writes to DuckDB |
+| Change data capture from a database log, including deletes | [Debezium](https://debezium.io) or Airbyte's CDC sources | ReData reads by cursor, so it does not see deletes |
+
+ReData fits when the destination is a local DuckDB file, the sources are a few databases, files or APIs, and you want the sync state, schema-drift rules and run log in one place you can read.
+
 ## Speed
 
 On an M2 laptop (8 GB, DuckDB on 2 threads), syncing from a local SQLite file:
