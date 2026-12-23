@@ -91,6 +91,20 @@ class AccessTests(ApiCase):
             self.assertEqual(response.headers["cache-control"], "no-store")
             self.assertIn("frame-ancestors 'none'", response.headers["content-security-policy"])
 
+    def test_the_policy_allows_the_page_workers_and_nothing_more(self) -> None:
+        """The SQL lab runs SQLite in a blob: worker, which inherits the page's policy."""
+        policy = {}
+        for part in self.client.get("/").headers["content-security-policy"].split(";"):
+            name, *sources = part.split()
+            self.assertNotIn(name, policy, "a repeated directive is ignored by the browser")
+            policy[name] = set(sources)
+        self.assertEqual(policy["worker-src"], {"blob:"})
+        # importScripts() of a blob: URL is checked against script-src, and
+        # compiling SQLite needs 'wasm-unsafe-eval' (which does not allow eval).
+        self.assertEqual(policy["script-src"], {"'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", "blob:"})
+        self.assertEqual(policy["default-src"], {"'self'"})
+        self.assertEqual(policy["connect-src"], {"'self'"})
+
     def test_a_large_json_body_is_refused(self) -> None:
         response = self.client.post("/api/sql", content=b"x" * (10 * 1024 * 1024 + 1),
                                     headers=dict(self.auth, **{"Content-Type": "application/json"}))
@@ -115,6 +129,15 @@ class StaticTests(ApiCase):
         response = self.client.get("/vendor/sql-wasm.js")
         self.assertEqual(response.status_code, 200)
         self.assertNotIn(TOKEN, response.text)
+
+    def test_every_library_the_workers_load_is_served(self) -> None:
+        """The policy blocks the CDN copies, so a missing bundled file breaks the feature."""
+        for name, content_type in (("sql-wasm.js", "text/javascript"), ("sql-wasm.wasm", "application/wasm"),
+                                   ("xlsx.full.min.js", "text/javascript")):
+            response = self.client.get("/vendor/" + name)
+            self.assertEqual(response.status_code, 200, name)
+            self.assertIn(content_type, response.headers["content-type"], name)
+            self.assertEqual(response.content, (ROOT / "vendor" / name).read_bytes(), name)
 
     def test_engine_source_hidden_files_and_other_types_are_not_served(self) -> None:
         for path in ("/engine/redata_engine.py", "/engine/requirements.txt", "/.gitignore", "/.git/config",

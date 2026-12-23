@@ -46,9 +46,18 @@ STATIC_TYPES = {
     ".ico": "image/x-icon",
     ".css": "text/css; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
+    ".wasm": "application/wasm",  # vendor/sql-wasm.wasm, the SQL lab's SQLite
     ".woff2": "font/woff2",
 }
 
+# The page runs SQLite and the Excel reader in workers it builds from blob: URLs.
+# A blob: worker inherits this policy, so it needs three things on top of 'self':
+#   worker-src blob:                to start the worker;
+#   blob: in script-src             for importScripts() of the fingerprint-checked
+#                                   library, which is also a blob: URL;
+#   'wasm-unsafe-eval'              to compile SQLite. It allows WebAssembly only,
+#                                   not eval().
+# connect-src stays 'self': the libraries come from vendor/, never from the CDN.
 SECURITY_HEADERS = {
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
@@ -58,7 +67,8 @@ SECURITY_HEADERS = {
     "Cross-Origin-Resource-Policy": "same-origin",
     "Content-Security-Policy": (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline'; "
+        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; "
+        "worker-src blob:; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "
         "img-src 'self' data: blob:; "

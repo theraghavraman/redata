@@ -24,6 +24,7 @@ All notable changes to ReData are documented here.
 - Starting a second engine on a workspace that is already open no longer deletes the first engine's staged uploads and exports. The DuckDB file is opened, and its lock taken, before leftover folders are cleared.
 - `pytz` is declared as a dependency. DuckDB needs it to return `TIMESTAMPTZ` values (the sync history and `_redata_loaded_at`), and it was only present when the Snowflake driver happened to install it.
 - A static file that cannot be read returns 404 instead of an unhandled error.
+- The SQL lab works on the sample dataset when the page is served by `redata serve`. It stopped with "The SQL worker stopped" because the engine's Content-Security-Policy blocked the page's background worker, and the engine answered 404 for the bundled `sql-wasm.wasm`. The policy now also allows `blob:` workers, the fingerprint-checked library scripts they load, and WebAssembly; `eval()` and CDN requests stay blocked. `tests/browser_regression.py` now runs the SQL lab and Excel import on a page served by the engine.
 
 ### Fixes from a review of the engine and the browser app
 
