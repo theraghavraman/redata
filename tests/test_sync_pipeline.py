@@ -220,6 +220,35 @@ class UpsertSyncTests(SyncCase):
         self.assertIn("missing_key", run["message"])
         self.assertEqual(self.staged("SELECT count(*) FROM staging.orders"), [(3,)])
 
+    def test_a_failed_upsert_keeps_the_schema_rows_and_cursor_and_a_retry_loads_once(self) -> None:
+        sid = self.stream(mode="upsert", cursor="updated_at", keys="id")
+        self.sync(sid)
+        columns = self.staged("SELECT column_name, data_type FROM duckdb_columns() "
+                              "WHERE schema_name = 'staging' AND table_name = 'orders' ORDER BY column_index")
+        rows = self.staged("SELECT id, amount, status, updated_at FROM staging.orders ORDER BY id")
+        cursor = self.saved_state(sid)["cursor"]
+        self.src.execute("ALTER TABLE orders ADD COLUMN channel TEXT")
+        self.src.execute("INSERT INTO orders VALUES (4, 40, 'new', '2026-01-05 00:00:00', 'web')")
+        self.src.commit()
+        self.pipe._stream(sid)["keys"] = ["missing_key"]
+        run = self.sync(sid)
+        self.assertEqual(run["status"], "failed")
+        self.assertEqual(self.staged("SELECT column_name, data_type FROM duckdb_columns() "
+                                     "WHERE schema_name = 'staging' AND table_name = 'orders' ORDER BY column_index"),
+                         columns)
+        self.assertEqual(self.staged("SELECT id, amount, status, updated_at FROM staging.orders ORDER BY id"), rows)
+        self.assertEqual(self.saved_state(sid)["cursor"], cursor)
+        # put the valid key back, restart on the same workspace and retry
+        self.pipe._stream(sid)["keys"] = ["id"]
+        self.pipe._save()
+        self.reopen()
+        retry = self.sync(sid)
+        self.assertEqual(retry["status"], "success", retry["message"])
+        self.assertEqual(self.staged("SELECT id, channel FROM staging.orders ORDER BY id"),
+                         [(1, None), (2, None), (3, None), (4, "web")])
+        self.assertEqual(self.staged("SELECT count(*) FROM staging.orders WHERE id = 4"), [(1,)])
+        self.assertEqual(self.saved_state(sid)["cursor"], {"t": "str", "v": "2026-01-05 00:00:00"})
+
 
 class SavedStateTests(SyncCase):
     def test_the_cursor_is_saved_with_its_type(self) -> None:
